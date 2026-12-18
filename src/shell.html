@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Tinjau jeda panjang di gelombang rekaman dan ekspor WAV dengan potongan pilihanmu.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>PangkasJeda · Editor jeda WAV</title>
+  <!-- CSS -->
+</head>
+<body>
+  <header class="shell mast"><strong>PangkasJeda</strong><span>Editor WAV lokal</span></header>
+  <main class="shell">
+    <div class="intro split">
+      <div>
+        <h1>Rapikan jeda rekaman.</h1>
+        <p>Tinjau bagian pelan, pilih jeda yang ingin dipotong, lalu bandingkan audio asli dan hasilnya.</p>
+      </div>
+      <div class="actions">
+        <div class="file-pick"><label class="secondary" id="file-label" for="file">Buka WAV</label><input class="sr" type="file" id="file" accept=".wav,audio/wav,audio/x-wav"></div>
+        <button id="example" class="primary" type="button">Coba Contoh</button>
+      </div>
+    </div>
+
+    <p id="notice" class="notice" role="status" aria-live="polite">Buka WAV PCM 16-bit atau coba audio nada sintetis.</p>
+    <div class="workspace">
+      <section class="timeline" aria-labelledby="timeline-title">
+        <div class="split"><h2 id="timeline-title">Gelombang audio asli</h2><span id="source-info">Belum ada berkas</span></div>
+        <div class="wave-wrap">
+          <canvas id="wave" width="850" height="165" role="img" aria-label="Belum ada gelombang audio"></canvas>
+          <div id="empty" class="empty">Buka rekaman untuk melihat gelombang dan posisi jeda.</div>
+        </div>
+        <div class="split axis"><span>0,00 dtk</span><span id="legend" hidden>Potongan terpilih diapit garis putus-putus</span><span id="end-time">Belum ada durasi</span></div>
+        <div id="playback" class="playback" hidden>
+          <div><label for="original">Dengar asli</label><audio id="original" controls preload="metadata"></audio></div>
+          <div><label for="preview">Dengar hasil</label><audio id="preview" controls preload="metadata" hidden></audio><button type="button" class="secondary" id="build-preview">Siapkan pratinjau</button></div>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Atur deteksi jeda</h2>
+        <div class="fields">
+          <label for="db">Ambang suara (dBFS)<input id="db" type="number" min="-70" max="-18" step="1" value="-40"></label>
+          <label for="min">Jeda minimum (ms)<input id="min" type="number" min="200" max="5000" step="1" value="500"></label>
+          <label for="edge">Sisakan tepi (ms per sisi)<input id="edge" type="number" min="0" max="1000" step="1" value="120"></label>
+        </div>
+        <button id="analyze" class="secondary" type="button" disabled>Analisis ulang</button>
+        <p class="settings-note">Semakin negatif ambangnya, semakin pelan audio harus terdengar agar dianggap jeda.</p>
+        <div class="result-summary">
+          <p>Durasi hasil <strong id="duration">Belum ada hasil</strong></p>
+          <p id="savings">Pilih rekaman untuk mulai.</p>
+        </div>
+        <button id="save" class="primary" type="button" disabled>Unduh WAV hasil</button>
+      </section>
+    </div>
+
+    <section class="decisions" aria-labelledby="decisions-title">
+      <div class="split"><h2 id="decisions-title">Potongan yang diusulkan</h2><span id="selection">Belum dianalisis</span></div>
+      <p id="cuts-empty">Setelah analisis, centang hanya bagian yang ingin kamu buang.</p>
+      <div id="list" class="list" hidden>
+        <table><thead><tr><th scope="col">Potong</th><th scope="col">Mulai</th><th scope="col">Akhir</th><th scope="col">Durasi</th><th scope="col">Dengarkan</th></tr></thead><tbody id="cuts"></tbody></table>
+      </div>
+    </section>
+    <details class="notes"><summary>Format dan batasan</summary><p>WAV RIFF PCM 16-bit mono atau stereo, 8–96 kHz, paling lama 120 detik dan maksimal 24 MiB. Pemeriksaan memakai RMS per blok 20 ms. Suara pelan bisa ikut terdeteksi sebagai jeda. Tinjau rekaman sebelum ekspor. Audio diproses di browser.</p></details>
+  </main>
+  <!-- JS -->
+</body>
+</html>

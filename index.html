@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Tinjau jeda panjang di gelombang rekaman dan ekspor WAV dengan potongan pilihanmu.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>PangkasJeda · Editor jeda WAV</title>
+  <style>
+:root {
+  color-scheme: light;
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  --page: #f5f3ea;
+  --panel: #fffdf7;
+  --ink: #202b26;
+  --muted: #4c5e56;
+  --edge: #c3cec3;
+  --primary: #086451;
+  --primary-hover: #084b3e;
+  --wave: #17342e;
+  color: var(--ink);
+  background: var(--page);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, p { margin: 0; }
+.shell { width: min(calc(100% - 56px), 1160px); margin-inline: auto; }
+.mast { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 51px; border-bottom: 1px solid var(--edge); }
+.mast strong { font-size: 23px; letter-spacing: -.045em; }
+.mast span { font-size: 13px; color: var(--muted); }
+.split { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.intro { padding: 17px 0 14px; align-items: end; }
+h1 { font: 700 clamp(32px, 4.7vw, 54px)/1.04 Georgia, serif; letter-spacing: -.045em; }
+.intro p { color: var(--muted); margin-top: 6px; max-width: 84ch; }
+h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.02em; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button, input, audio { font: inherit; color: inherit; }
+button, .secondary { min-height: 37px; padding: 6px 10px; border: 1px solid #839b8e; border-radius: 4px; font-size: 13px; font-weight: 720; cursor: pointer; }
+.secondary { display: inline-flex; align-items: center; justify-content: center; background: var(--panel); }
+.secondary:hover:not(:disabled) { border-color: var(--primary); background: #e5f0e5; }
+.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.primary:hover:not(:disabled) { background: var(--primary-hover); }
+button:disabled, input:disabled, #file-label[data-busy="yes"] { opacity: .58; cursor: not-allowed; }
+:focus-visible, .file-pick:focus-within label { outline: 3px solid #418474; outline-offset: 2px; }
+.notice { padding: 7px 11px; border-inline-start: 3px solid #6a8d7c; background: #e9efe5; color: #334b41; margin-bottom: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.notice[data-state="error"] { background: #f9e9e2; border-color: #a4402c; color: #8b3125; }
+.notice[data-state="ok"] { border-color: var(--primary); }
+.workspace { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(275px, 1fr); gap: 12px; align-items: stretch; }
+.timeline, .settings, .decisions { min-width: 0; border: 1px solid var(--edge); background: var(--panel); border-radius: 6px; padding: 12px 14px; }
+#source-info { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.wave-wrap { margin-top: 8px; position: relative; border-radius: 5px; overflow: hidden; background: var(--wave); }
+canvas { display: block; width: 100%; height: 154px; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 14px; color: #e6f1df; background: #17342eaf; }
+.axis { font-size: 12px; margin: 3px 1px 6px; color: var(--muted); }
+.playback { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.playback label { display: block; font-size: 12px; font-weight: 715; margin-bottom: 3px; }
+audio { width: 100%; height: 39px; display: block; }
+.settings { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
+.fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+.fields label { min-width: 0; font-size: 12px; font-weight: 720; }
+.fields label:last-child { grid-column: 1 / -1; }
+.fields input { display: block; margin-top: 2px; width: 100%; min-height: 32px; border: 1px solid #8aa093; border-radius: 4px; background: #fffcf8; padding: 4px 8px; font-size: 14px; }
+.settings-note, #selection, #cuts-empty { font-size: 12px; color: var(--muted); }
+.result-summary { padding-top: 6px; border-top: 1px solid var(--edge); }
+.result-summary p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 7px; font-size: 13px; }
+.result-summary strong { color: var(--primary); font-size: 17px; font-variant-numeric: tabular-nums; }
+#savings { color: var(--muted); font-size: 12px; }
+.decisions { margin-top: 10px; }
+#cuts-empty { margin-top: 4px; }
+.list { max-height: 141px; overflow: auto; margin-top: 5px; }
+table { border-collapse: collapse; width: 100%; text-align: left; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 6px; border-bottom: 1px solid var(--edge); }
+th { background: #edeee7; position: sticky; top: 0; }
+td input { accent-color: var(--primary); cursor: pointer; min-width: 16px; min-height: 16px; }
+td button { min-height: 29px; padding: 3px 8px; font-size: 12px; }
+.notes { font-size: 13px; color: var(--muted); margin: 8px 0 20px; }
+.notes summary { font-weight: 720; cursor: pointer; width: fit-content; }
+.notes p { margin-top: 5px; max-width: 80ch; }
+.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+@media(max-width: 800px) {
+  .shell { width: calc(100% - 24px); }
+  .workspace { grid-template-columns: minmax(0,1fr); }
+  .intro { gap: 12px; }
+}
+@media(max-width: 420px) {
+  audio { min-width: 0; }
+  .playback { grid-template-columns: 1fr; }
+  #legend { order: 2; flex-basis: 100%; }
+  .list { max-height: 160px; }
+  .timeline, .settings, .decisions { padding: 10px; }
+  th, td { padding-inline: 3px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+  <header class="shell mast"><strong>PangkasJeda</strong><span>Editor WAV lokal</span></header>
+  <main class="shell">
+    <div class="intro split">
+      <div>
+        <h1>Rapikan jeda rekaman.</h1>
+        <p>Tinjau bagian pelan, pilih jeda yang ingin dipotong, lalu bandingkan audio asli dan hasilnya.</p>
+      </div>
+      <div class="actions">
+        <div class="file-pick"><label class="secondary" id="file-label" for="file">Buka WAV</label><input class="sr" type="file" id="file" accept=".wav,audio/wav,audio/x-wav"></div>
+        <button id="example" class="primary" type="button">Coba Contoh</button>
+      </div>
+    </div>
+
+    <p id="notice" class="notice" role="status" aria-live="polite">Buka WAV PCM 16-bit atau coba audio nada sintetis.</p>
+    <div class="workspace">
+      <section class="timeline" aria-labelledby="timeline-title">
+        <div class="split"><h2 id="timeline-title">Gelombang audio asli</h2><span id="source-info">Belum ada berkas</span></div>
+        <div class="wave-wrap">
+          <canvas id="wave" width="850" height="165" role="img" aria-label="Belum ada gelombang audio"></canvas>
+          <div id="empty" class="empty">Buka rekaman untuk melihat gelombang dan posisi jeda.</div>
+        </div>
+        <div class="split axis"><span>0,00 dtk</span><span id="legend" hidden>Potongan terpilih diapit garis putus-putus</span><span id="end-time">Belum ada durasi</span></div>
+        <div id="playback" class="playback" hidden>
+          <div><label for="original">Dengar asli</label><audio id="original" controls preload="metadata"></audio></div>
+          <div><label for="preview">Dengar hasil</label><audio id="preview" controls preload="metadata" hidden></audio><button type="button" class="secondary" id="build-preview">Siapkan pratinjau</button></div>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Atur deteksi jeda</h2>
+        <div class="fields">
+          <label for="db">Ambang suara (dBFS)<input id="db" type="number" min="-70" max="-18" step="1" value="-40"></label>
+          <label for="min">Jeda minimum (ms)<input id="min" type="number" min="200" max="5000" step="1" value="500"></label>
+          <label for="edge">Sisakan tepi (ms per sisi)<input id="edge" type="number" min="0" max="1000" step="1" value="120"></label>
+        </div>
+        <button id="analyze" class="secondary" type="button" disabled>Analisis ulang</button>
+        <p class="settings-note">Semakin negatif ambangnya, semakin pelan audio harus terdengar agar dianggap jeda.</p>
+        <div class="result-summary">
+          <p>Durasi hasil <strong id="duration">Belum ada hasil</strong></p>
+          <p id="savings">Pilih rekaman untuk mulai.</p>
+        </div>
+        <button id="save" class="primary" type="button" disabled>Unduh WAV hasil</button>
+      </section>
+    </div>
+
+    <section class="decisions" aria-labelledby="decisions-title">
+      <div class="split"><h2 id="decisions-title">Potongan yang diusulkan</h2><span id="selection">Belum dianalisis</span></div>
+      <p id="cuts-empty">Setelah analisis, centang hanya bagian yang ingin kamu buang.</p>
+      <div id="list" class="list" hidden>
+        <table><thead><tr><th scope="col">Potong</th><th scope="col">Mulai</th><th scope="col">Akhir</th><th scope="col">Durasi</th><th scope="col">Dengarkan</th></tr></thead><tbody id="cuts"></tbody></table>
+      </div>
+    </section>
+    <details class="notes"><summary>Format dan batasan</summary><p>WAV RIFF PCM 16-bit mono atau stereo, 8–96 kHz, paling lama 120 detik dan maksimal 24 MiB. Pemeriksaan memakai RMS per blok 20 ms. Suara pelan bisa ikut terdeteksi sebagai jeda. Tinjau rekaman sebelum ekspor. Audio diproses di browser.</p></details>
+  </main>
+  <script type="module">
+const MAX_BYTES = 24 * 1024 * 1024;
+const MAX_SECONDS = 120;
+const DEFAULTS = Object.freeze({ db: -40, minMs: 500, edgeMs: 120 });
+
+function fourCC(bytes, offset) {
+  return String.fromCharCode(...bytes.subarray(offset, offset + 4));
+}
+
+function readWav(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 44 || bytes.length > MAX_BYTES ||
+      fourCC(bytes, 0) !== 'RIFF' || fourCC(bytes, 8) !== 'WAVE') {
+    throw new Error('Berkas harus WAV RIFF PCM 16-bit, maksimal 24 MiB.');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(4, true) + 8 !== bytes.length) throw new Error('Panjang RIFF tidak cocok dengan berkas.');
+  let format = null;
+  let data = null;
+  let cursor = 12;
+  while (cursor + 8 <= bytes.length) {
+    const name = fourCC(bytes, cursor);
+    const size = view.getUint32(cursor + 4, true);
+    const start = cursor + 8;
+    const end = start + size;
+    cursor = end + size % 2;
+    if (cursor > bytes.length) throw new Error('Chunk WAV terpotong.');
+    if (name === 'fmt ') {
+      if (format || size < 16) throw new Error('Chunk format WAV tidak valid.');
+      const tag = view.getUint16(start, true);
+      const channels = view.getUint16(start + 2, true);
+      const rate = view.getUint32(start + 4, true);
+      const average = view.getUint32(start + 8, true);
+      const frameBytes = view.getUint16(start + 12, true);
+      const bits = view.getUint16(start + 14, true);
+      if (tag !== 1 || bits !== 16 || ![1, 2].includes(channels) || rate < 8000 || rate > 96000 ||
+          frameBytes !== channels * 2 || average !== rate * frameBytes) {
+        throw new Error('Gunakan WAV PCM 16-bit mono/stereo, 8–96 kHz.');
+      }
+      format = { channels, rate, frameBytes };
+    }
+    if (name === 'data') {
+      if (data) throw new Error('WAV dengan lebih dari satu chunk data tidak didukung.');
+      data = bytes.subarray(start, end);
+    }
+  }
+  if (cursor !== bytes.length || !format || !data || !data.length || data.length % format.frameBytes) {
+    throw new Error('Format atau frame audio tidak lengkap.');
+  }
+  const frames = data.length / format.frameBytes;
+  if (frames / format.rate > MAX_SECONDS) throw new Error('Durasi maksimal 120 detik.');
+  return { ...format, frames, data };
+}
+
+function detectQuiet(audio, { db, minMs, edgeMs }) {
+  if (!Number.isInteger(db) || db < -70 || db > -18 ||
+      !Number.isInteger(minMs) || minMs < 200 || minMs > 5000 ||
+      !Number.isInteger(edgeMs) || edgeMs < 0 || edgeMs > 1000) {
+    throw new Error('Atur ambang −70 hingga −18 dBFS, jeda 200–5.000 ms, dan tepi 0–1.000 ms.');
+  }
+  const { frames, rate, channels, frameBytes, data } = audio;
+  const wave = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const threshold = 32768 ** 2 * 10 ** (db / 10);
+  const block = Math.max(1, Math.round(rate * .02));
+  const minFrames = Math.ceil(rate * minMs / 1000);
+  const edge = Math.round(rate * edgeMs / 1000);
+  const cuts = [];
+  let quietStart = null;
+  let audible = false;
+
+  function finishQuiet(end) {
+    if (quietStart === null) return;
+    if (end - quietStart >= minFrames && end - quietStart > 2 * edge) {
+      cuts.push({ start: quietStart + edge, end: end - edge, quietStart, quietEnd: end });
+    }
+    quietStart = null;
+  }
+
+  for (let start = 0; start < frames; start += block) {
+    const end = Math.min(start + block, frames);
+    let left = 0;
+    let right = 0;
+    for (let f = start; f < end; f++) {
+      left += wave.getInt16(f * frameBytes, true) ** 2;
+      if (channels === 2) right += wave.getInt16(f * frameBytes + 2, true) ** 2;
+    }
+    if (Math.max(left, right) / (end - start) <= threshold) quietStart ??= start;
+    else {
+      audible = true;
+      finishQuiet(start);
+    }
+  }
+  finishQuiet(frames);
+  return { cuts: audible ? cuts : [], fullyQuiet: !audible };
+}
+
+function encodeWav(audio, cuts = []) {
+  const { rate, channels, frameBytes, frames, data } = audio;
+  let removed = 0;
+  let previous = 0;
+  for (const cut of cuts) {
+    if (!Number.isSafeInteger(cut.start) || !Number.isSafeInteger(cut.end) ||
+        cut.start < previous || cut.end > frames || cut.end <= cut.start) {
+      throw new Error('Letak potongan tidak valid atau beririsan.');
+    }
+    removed += cut.end - cut.start;
+    previous = cut.end;
+  }
+  if (removed >= frames) throw new Error('WAV hasil harus menyisakan audio.');
+  const length = (frames - removed) * frameBytes;
+  const result = new Uint8Array(44 + length);
+  const view = new DataView(result.buffer);
+  const write = (offset, str) => result.set([...str].map(c => c.charCodeAt(0)), offset);
+  write(0, 'RIFF');
+  view.setUint32(4, length + 36, true);
+  write(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * frameBytes, true);
+  view.setUint16(32, frameBytes, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, length, true);
+
+  let written = 44;
+  let asOf = 0;
+  for (const { start, end } of cuts) {
+    const span = data.subarray(asOf * frameBytes, start * frameBytes);
+    result.set(span, written);
+    written += span.length;
+    asOf = end;
+  }
+  result.set(data.subarray(asOf * frameBytes), written);
+  return result;
+}
+
+function waveform(audio, slots = 640) {
+  const points = new Float32Array(slots);
+  const data = new DataView(audio.data.buffer, audio.data.byteOffset, audio.data.byteLength);
+  for (let f = 0; f < audio.frames; f++) {
+    const bin = Math.min(slots - 1, Math.floor(f * slots / audio.frames));
+    let peak = Math.abs(data.getInt16(f * audio.frameBytes, true));
+    if (audio.channels === 2) peak = Math.max(peak, Math.abs(data.getInt16(f * audio.frameBytes + 2, true)));
+    points[bin] = Math.max(points[bin], peak / 32768);
+  }
+  return points;
+}
+
+function exampleWav() {
+  const rate = 16000;
+  const active = [[0, 1.4, 220], [2.6, 4.2, 310], [5.8, 7.2, 248], [8.2, 10, 290]];
+  const frames = rate * 10;
+  const data = new Uint8Array(frames * 2);
+  const view = new DataView(data.buffer);
+  for (let f = 0; f < frames; f++) {
+    const t = f / rate;
+    const segment = active.find(([start, end]) => t >= start && t < end);
+    if (!segment) continue;
+    const [start, end, tone] = segment;
+    const ramp = Math.min(1, (t - start) / .025, (end - t) / .025);
+    const envelope = ramp * (.38 + .62 * Math.sin(Math.PI * ((t - start) * 3 % 1)) ** 2);
+    const v = 15500 * envelope * (.8 * Math.sin(2 * Math.PI * tone * t) + .2 * Math.sin(4 * Math.PI * tone * t));
+    view.setInt16(f * 2, Math.round(v), true);
+  }
+  return encodeWav({ rate, channels: 1, frameBytes: 2, frames, data });
+}
+
+
+const by = id => document.getElementById(id);
+const original = by('original');
+const preview = by('preview');
+const canvas = by('wave');
+const file = by('file');
+const settings = ['db', 'min', 'edge'].map(by);
+const number = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let audio = null;
+let sourceName = '';
+let peaks = null;
+let cuts = [];
+let selection = new Set();
+let ready = false;
+let busy = false;
+let originalUrl = '';
+let previewUrl = '';
+let auditionEnd = null;
+let frame = 0;
+
+function seconds(n) { return number.format(n) + ' dtk'; }
+function time(n) { return seconds(n / audio.rate); }
+function say(text, state = 'idle') {
+  by('notice').textContent = text;
+  by('notice').dataset.state = state;
+}
+function settingsValue() {
+  return { db: settings[0].valueAsNumber, minMs: settings[1].valueAsNumber, edgeMs: settings[2].valueAsNumber };
+}
+function selectedCuts() { return cuts.filter((_, i) => selection.has(i)); }
+function sync() {
+  for (const element of [file, by('example'), ...settings]) element.disabled = busy;
+  by('file-label').dataset.busy = busy ? 'yes' : 'no';
+  by('analyze').disabled = busy || !audio;
+  for (const element of [by('save'), by('build-preview')]) element.disabled = busy || !ready;
+  for (const element of by('cuts').querySelectorAll('button,input')) element.disabled = busy;
+}
+function blobUrl(bytes) {
+  return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+}
+function clearPreview() {
+  preview.pause();
+  preview.removeAttribute('src');
+  preview.load();
+  preview.hidden = true;
+  by('build-preview').hidden = false;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = '';
+}
+
+function draw() {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#17342e';
+  ctx.fillRect(0, 0, width, height);
+  ctx.strokeStyle = '#426254';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 9; i++) {
+    const x = Math.round(width * i / 10) + .5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2); ctx.stroke();
+  if (!audio) return;
+
+  for (const cut of selectedCuts()) {
+    const x = cut.start * width / audio.frames;
+    const end = cut.end * width / audio.frames;
+    ctx.fillStyle = '#785525';
+    ctx.fillRect(x, 0, end - x, height);
+    ctx.strokeStyle = '#dcba75';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(x, 0); ctx.lineTo(x, height);
+    ctx.moveTo(end, 0); ctx.lineTo(end, height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  ctx.fillStyle = '#b8ead3';
+  const spacing = width / peaks.length;
+  for (let i = 0; i < peaks.length; i++) {
+    const half = Math.max(.75, peaks[i] * height * .8);
+    ctx.fillRect(i * spacing, height / 2 - half, Math.max(.75, spacing * .78), 2 * half);
+  }
+  if (original.currentTime > 0) {
+    const x = Math.min(width - 1, original.currentTime * audio.rate / audio.frames * width);
+    ctx.fillStyle = '#fff4d4';
+    ctx.fillRect(x, 0, 2, height);
+  }
+}
+
+function summary() {
+  const removed = selectedCuts().reduce((total, cut) => total + cut.end - cut.start, 0);
+  by('duration').textContent = ready ? time(audio.frames - removed) : 'Belum ada hasil';
+  by('savings').textContent = ready ? 'Dipangkas ' + time(removed) + ' dari ' + time(audio.frames) : 'Jalankan analisis agar hasil tersedia.';
+  by('legend').hidden = !ready || !selection.size;
+  by('selection').textContent = ready ? selection.size + ' dari ' + cuts.length + ' dipilih' : 'Belum dianalisis';
+  canvas.setAttribute('aria-label', audio ? 'Gelombang audio ' + time(audio.frames) + ', ' + selection.size + ' potongan dipilih' : 'Belum ada gelombang audio');
+  draw();
+}
+
+function audition(cut) {
+  preview.pause();
+  original.currentTime = cut.start / audio.rate;
+  auditionEnd = cut.end / audio.rate;
+  original.play().catch(() => say('Pemutaran gagal. Coba kontrol Dengar asli.', 'error'));
+}
+
+function rows() {
+  by('cuts').replaceChildren();
+  by('list').hidden = !cuts.length;
+  by('cuts-empty').hidden = !!cuts.length;
+  by('cuts-empty').textContent = ready ? 'Tidak ada jeda yang memenuhi pengaturan. WAV hasil mempertahankan seluruh audio.' :
+    'Setelah analisis, centang hanya bagian yang ingin kamu buang.';
+  for (const [i, cut] of cuts.entries()) {
+    const row = document.createElement('tr');
+    for (let k = 0; k < 5; k++) row.append(document.createElement('td'));
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selection.has(i);
+    checkbox.setAttribute('aria-label', 'Potong jeda ' + (i + 1));
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) selection.add(i);
+      else selection.delete(i);
+      clearPreview();
+      summary();
+      say('Pilihan potongan diperbarui. Siapkan pratinjau atau unduh hasil baru.', 'ok');
+    });
+    row.cells[0].append(checkbox);
+    row.cells[1].textContent = time(cut.start);
+    row.cells[2].textContent = time(cut.end);
+    row.cells[3].textContent = time(cut.end - cut.start);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = 'Putar';
+    button.setAttribute('aria-label', 'Putar jeda ' + (i + 1));
+    button.addEventListener('click', () => audition(cut));
+    row.cells[4].append(button);
+    by('cuts').append(row);
+  }
+}
+
+function applyFindings(findings) {
+  ready = true;
+  cuts = findings.cuts;
+  selection = new Set(cuts.map((_, i) => i));
+  clearPreview();
+  rows();
+  summary();
+  say(findings.fullyQuiet ? 'Seluruh rekaman berada di bawah ambang. Audio dipertahankan.' :
+    'Analisis selesai. Tinjau ' + cuts.length + ' usulan sebelum mengunduh.', 'ok');
+}
+
+async function work(waitText, task) {
+  if (busy) return;
+  busy = true;
+  say(waitText);
+  sync();
+  try {
+    await new Promise(resolve => setTimeout(resolve, 65));
+    await task();
+  } catch (error) {
+    say(error instanceof Error ? error.message : 'Audio tidak dapat diproses.', 'error');
+  } finally {
+    busy = false;
+    sync();
+  }
+}
+
+function load(bytes, name) {
+  const next = readWav(bytes);
+  const findings = detectQuiet(next, settingsValue());
+  const wave = waveform(next);
+  const url = blobUrl(bytes);
+  original.pause();
+  original.src = url;
+  if (originalUrl) URL.revokeObjectURL(originalUrl);
+  originalUrl = url;
+  audio = next;
+  sourceName = name;
+  peaks = wave;
+  by('source-info').textContent = name + ' · ' + (next.channels === 1 ? 'mono' : 'stereo') + ' · ' + next.rate + ' Hz';
+  by('empty').hidden = true;
+  by('playback').hidden = false;
+  by('end-time').textContent = time(next.frames);
+  applyFindings(findings);
+}
+
+by('example').addEventListener('click', () => work('Membuat dan membaca audio contoh…', () => load(exampleWav(), 'nada-contoh.wav')));
+file.addEventListener('change', async () => {
+  const selected = file.files[0];
+  if (!selected) return;
+  await work('Membaca WAV dan mencari jeda…', async () => {
+    if (selected.size > MAX_BYTES) throw new Error('Berkas melebihi batas 24 MiB.');
+    load(new Uint8Array(await selected.arrayBuffer()), selected.name);
+  });
+  file.value = '';
+});
+by('analyze').addEventListener('click', () => work('Menghitung RMS per blok…', () => applyFindings(detectQuiet(audio, settingsValue()))));
+for (const input of settings) input.addEventListener('input', () => {
+  if (!audio) return;
+  ready = false;
+  cuts = [];
+  selection = new Set();
+  clearPreview();
+  rows();
+  summary();
+  say('Pengaturan berubah. Klik Analisis ulang untuk menerapkan.');
+  sync();
+});
+
+by('build-preview').addEventListener('click', () => work('Menyusun pratinjau WAV…', () => {
+  original.pause();
+  previewUrl = blobUrl(encodeWav(audio, selectedCuts()));
+  preview.src = previewUrl;
+  preview.hidden = false;
+  by('build-preview').hidden = true;
+  say('Pratinjau siap. Gunakan kontrol Dengar hasil.', 'ok');
+}));
+
+by('save').addEventListener('click', () => work('Menyiapkan WAV hasil…', () => {
+  const url = blobUrl(encodeWav(audio, selectedCuts()));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = (sourceName.replace(/\.wav$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '-').slice(0, 100) || 'audio') + '-pangkas.wav';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  say('WAV hasil siap. Sampel pada bagian yang dipertahankan disalin langsung.', 'ok');
+}));
+
+function tick() {
+  if (auditionEnd !== null && original.currentTime >= auditionEnd) original.pause();
+  draw();
+  if (!original.paused) frame = requestAnimationFrame(tick);
+}
+original.addEventListener('play', () => {
+  preview.pause();
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+});
+original.addEventListener('pause', () => {
+  auditionEnd = null;
+  cancelAnimationFrame(frame);
+  draw();
+});
+original.addEventListener('seeked', draw);
+original.addEventListener('ended', draw);
+preview.addEventListener('play', () => original.pause());
+draw();
+sync();
+</script>
+</body>
+</html>
